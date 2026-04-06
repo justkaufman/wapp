@@ -1,6 +1,7 @@
 name = "playground-finder"
-main = "workers/discovery.ts"
+main = "dist/_worker.js/index.js"
 compatibility_date = "2024-01-01"
+compatibility_flags = ["nodejs_compat"]
 
 [[d1_databases]]
 binding = "DB"
@@ -11,8 +12,23 @@ database_id = "YOUR_DATABASE_ID"
 binding = "MEDIA"
 bucket_name = "playground-finder-media"
 
+[assets]
+directory = "./dist"
+not_found_handling = "none"
+
 [triggers]
-crons = ["0 2 * * *"]  # Discovery runs at 2 AM UTC
+crons = [
+  "0 2 * * *",   # Discovery worker: runs at 2 AM UTC daily
+  "0 1 * * *",   # Sitemap rebuild: runs at 1 AM UTC daily
+  "0 3 1 * *",   # Update worker: runs at 3 AM UTC on 1st of month
+]
 
 [vars]
 SITE_URL = "https://playgroundfinder.com"
+
+# Secret vars — set these via: wrangler secret put GOOGLE_PLACES_API_KEY
+# GOOGLE_PLACES_API_KEY =
+# ANTHROPIC_API_KEY =
+# ADSENSE_CLIENT = ca-pub-XXXXXXXXXXXXXXXXX
+# ADSENSE_SLOT_MID = XXXXXXXXXX
+# ADSENSE_SLOT_BOTTOM = XXXXXXXXXX

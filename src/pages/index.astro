@@ -1,0 +1,325 @@
+---
+import Layout from '../components/Layout.astro';
+import PlaygroundCard from '../components/PlaygroundCard.astro';
+import FeatureTag from '../components/FeatureTag.astro';
+import {
+  getTopStatesByPlaygroundCount,
+  getTopRatedPlaygrounds,
+  getAllFeatures,
+} from '../lib/db';
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const [topStates, topPlaygrounds, allFeatures] = await Promise.all([
+  getTopStatesByPlaygroundCount(db, 10),
+  getTopRatedPlaygrounds(db, 6),
+  getAllFeatures(db),
+]);
+
+const featuredFeatures = allFeatures.slice(0, 8);
+
+const siteUrl = 'https://playgroundfinder.com';
+const homeJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'PlaygroundFinder',
+  url: siteUrl,
+  description: 'The most comprehensive playground directory in the United States',
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: { '@type': 'EntryPoint', urlTemplate: `${siteUrl}/playgrounds?q={search_term_string}` },
+    'query-input': 'required name=search_term_string',
+  },
+};
+---
+
+<Layout
+  title="PlaygroundFinder – Find the Best Playgrounds Near You"
+  description="Discover the best playgrounds near you. Browse by state, city, features, and age ranges. The most comprehensive US playground directory with thousands of listings."
+  jsonLd={homeJsonLd}
+>
+  <!-- Hero -->
+  <section class="hero" aria-labelledby="hero-heading">
+    <div class="container">
+      <h1 id="hero-heading">Find the Perfect Playground<br />for Your Family</h1>
+      <p>
+        Browse thousands of playgrounds across every US state. Filter by splash pads,
+        inclusive equipment, nature play, and more.
+      </p>
+      <div class="hero-search">
+        <form action="/playgrounds" method="get" role="search">
+          <input
+            type="search"
+            name="q"
+            placeholder="Search by city or state..."
+            aria-label="Search playgrounds"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-accent">Search</button>
+        </form>
+      </div>
+      <div style="margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+        <a href="/playgrounds" class="btn btn-outline" style="color: #fff; border-color: rgba(255,255,255,0.6);">
+          Browse All States
+        </a>
+        <a href="/features" class="btn btn-outline" style="color: #fff; border-color: rgba(255,255,255,0.6);">
+          Explore Features
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured States -->
+  {topStates.length > 0 && (
+    <section class="section" aria-labelledby="states-heading">
+      <div class="container">
+        <div class="section-header">
+          <h2 id="states-heading">Playgrounds by State</h2>
+          <p>Explore thousands of playgrounds in every corner of the country.</p>
+        </div>
+        <div class="states-grid">
+          {topStates.map((state) => (
+            <a href={`/${state.slug}`} class="state-card">
+              <span class="state-name">{state.name}</span>
+              <span class="state-count">
+                {state.playground_count.toLocaleString()} playground{state.playground_count !== 1 ? 's' : ''}
+              </span>
+            </a>
+          ))}
+        </div>
+        <div class="section-action mt-lg text-center">
+          <a href="/playgrounds" class="btn btn-outline">View All 50 States →</a>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Features Grid -->
+  {featuredFeatures.length > 0 && (
+    <section class="section" style="background: var(--color-border-light);" aria-labelledby="features-heading">
+      <div class="container">
+        <div class="section-header">
+          <h2 id="features-heading">Find by Feature</h2>
+          <p>Looking for something specific? Browse playgrounds by what matters most to your family.</p>
+        </div>
+        <div class="grid-4">
+          {featuredFeatures.map((f) => (
+            <a href={`/features/${f.slug}`} class="feature-card">
+              <span class="feature-icon" aria-hidden="true">{f.icon}</span>
+              <span class="feature-name">{f.name}</span>
+              {f.description && <span class="feature-desc">{f.description}</span>}
+            </a>
+          ))}
+        </div>
+        <div class="text-center mt-lg">
+          <a href="/features" class="btn btn-outline">All Features →</a>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Top Rated Playgrounds -->
+  {topPlaygrounds.length > 0 && (
+    <section class="section" aria-labelledby="top-heading">
+      <div class="container">
+        <div class="section-header">
+          <h2 id="top-heading">Top-Rated Playgrounds</h2>
+          <p>Community favorites across the United States.</p>
+        </div>
+        <div class="grid-3">
+          {topPlaygrounds.map((p) => (
+            <PlaygroundCard
+              playground={p}
+              citySlug={p.city_slug}
+              stateSlug={p.state_slug}
+              showCity={true}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Why PlaygroundFinder -->
+  <section class="section why-section" aria-labelledby="why-heading">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 id="why-heading">Why PlaygroundFinder?</h2>
+        <p>We're on a mission to get kids outside and families exploring.</p>
+      </div>
+      <div class="grid-3 why-grid">
+        <div class="why-item">
+          <div class="why-icon" aria-hidden="true">🗺️</div>
+          <h3>Comprehensive Coverage</h3>
+          <p>
+            Data sourced from OpenStreetMap and Google Places, covering
+            playgrounds in all 50 states. Updated regularly by our automated pipeline.
+          </p>
+        </div>
+        <div class="why-item">
+          <div class="why-icon" aria-hidden="true">🔍</div>
+          <h3>Smart Filtering</h3>
+          <p>
+            Filter by splash pads, inclusive equipment, age ranges, restrooms,
+            parking, and 15+ more features so you find exactly what your family needs.
+          </p>
+        </div>
+        <div class="why-item">
+          <div class="why-icon" aria-hidden="true">📱</div>
+          <h3>Mobile-Friendly</h3>
+          <p>
+            Look up playgrounds from the park, the car, or the couch.
+            PlaygroundFinder works beautifully on any device.
+          </p>
+        </div>
+        <div class="why-item">
+          <div class="why-icon" aria-hidden="true">⭐</div>
+          <h3>Ratings & Reviews</h3>
+          <p>
+            See real ratings and review counts so you can find
+            the playgrounds families actually love.
+          </p>
+        </div>
+        <div class="why-item">
+          <div class="why-icon" aria-hidden="true">♿</div>
+          <h3>Inclusive Play</h3>
+          <p>
+            Find playgrounds with inclusive and accessible equipment
+            so every child can join in the fun.
+          </p>
+        </div>
+        <div class="why-item">
+          <div class="why-icon" aria-hidden="true">🆓</div>
+          <h3>Always Free</h3>
+          <p>
+            PlaygroundFinder is free to use—no account required, no paywalls.
+            Just find great playgrounds and go play.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Internal Links -->
+  <section class="section" style="background: var(--color-border-light);" aria-labelledby="explore-heading">
+    <div class="container">
+      <h2 id="explore-heading" class="text-center mb-lg">Popular Searches</h2>
+      <div class="tags-list" style="justify-content: center;">
+        {allFeatures.map((f) => (
+          <a href={`/features/${f.slug}`} class="tag">
+            {f.icon && <span class="tag-icon" aria-hidden="true">{f.icon}</span>}
+            {f.name} Playgrounds
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .states-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--spacing-sm);
+  }
+
+  @media (min-width: 640px) {
+    .states-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .states-grid {
+      grid-template-columns: repeat(5, 1fr);
+    }
+  }
+
+  .state-card {
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--spacing-md) var(--spacing-sm);
+    text-align: center;
+    text-decoration: none;
+    transition: box-shadow 0.15s, border-color 0.15s, transform 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+
+  .state-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+
+  .state-name {
+    font-weight: 700;
+    color: var(--color-text);
+    font-size: 0.9375rem;
+  }
+
+  .state-count {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  .feature-card {
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: var(--spacing-md);
+    text-align: center;
+    text-decoration: none;
+    transition: box-shadow 0.15s, border-color 0.15s, transform 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-xs);
+  }
+
+  .feature-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+
+  .feature-icon {
+    font-size: 2rem;
+  }
+
+  .feature-name {
+    font-weight: 700;
+    color: var(--color-text);
+    font-size: 0.95rem;
+  }
+
+  .feature-desc {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    line-height: 1.4;
+  }
+
+  .why-section {
+    background: var(--color-bg-card);
+  }
+
+  .why-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md);
+  }
+
+  .why-icon {
+    font-size: 2.5rem;
+  }
+
+  .why-item h3 {
+    font-size: 1.1rem;
+  }
+</style>

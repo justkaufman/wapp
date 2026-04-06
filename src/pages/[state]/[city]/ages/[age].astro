@@ -1,0 +1,91 @@
+---
+// Template 6: City + Age Range Filter
+import Layout from '../../../../components/Layout.astro';
+import PlaygroundCard from '../../../../components/PlaygroundCard.astro';
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import AdSlot from '../../../../components/AdSlot.astro';
+import {
+  getCity,
+  getAgeRange,
+  getPlaygroundsByAgeRange,
+  getFeaturesForPlayground,
+} from '../../../../lib/db';
+import { filterTitle, filterDescription } from '../../../../lib/seo';
+
+
+export const prerender = false;
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const { state: stateSlug, city: citySlug, age: ageSlug } = Astro.params;
+if (!stateSlug || !citySlug || !ageSlug) return new Response(null, { status: 404 });
+
+const [city, ageRange] = await Promise.all([
+  getCity(db, stateSlug, citySlug),
+  getAgeRange(db, ageSlug),
+]);
+if (!city || !ageRange) return new Response(null, { status: 404 });
+
+const playgrounds = await getPlaygroundsByAgeRange(db, ageRange.id, city.id);
+
+// Thin page gate: require at least 3 playgrounds
+if (playgrounds.length < 3) return new Response(null, { status: 404 });
+
+const playgroundFeatures = await Promise.all(
+  playgrounds.map((p) => getFeaturesForPlayground(db, p.id))
+);
+
+const title = filterTitle('age', ageRange.name, city.name, city.state_name);
+const description = filterDescription('age', ageRange.name, playgrounds.length, city.name, city.state_name);
+const canonical = `https://playgroundfinder.com/${stateSlug}/${citySlug}/ages/${ageSlug}`;
+---
+
+<Layout {title} {description} {canonical}>
+  <div class="container">
+    <Breadcrumb items={[
+      { label: 'Home', href: '/' },
+      { label: 'Playgrounds', href: '/playgrounds' },
+      { label: city.state_name, href: `/${city.state_slug}` },
+      { label: city.name, href: `/${city.state_slug}/${city.slug}` },
+      { label: ageRange.name },
+    ]} />
+
+    <div class="page-header">
+      <h1>{ageRange.name} Playgrounds in {city.name}, {city.state_name}</h1>
+      <p>
+        {playgrounds.length} playground{playgrounds.length !== 1 ? 's' : ''} suitable for {ageRange.name.toLowerCase()} in {city.name}.
+      </p>
+    </div>
+
+    <AdSlot slot="mid-content" />
+
+    <div class="grid-3" aria-label="Age-filtered playground list">
+      {playgrounds.map((p, idx) => (
+        <PlaygroundCard
+          playground={p}
+          citySlug={citySlug}
+          stateSlug={stateSlug}
+          features={playgroundFeatures[idx]}
+        />
+      ))}
+    </div>
+
+    <AdSlot slot="bottom" />
+
+    <section class="mt-xl" aria-label="Browse other age ranges">
+      <h2>Browse Other Age Ranges in {city.name}</h2>
+      <div class="tags-list mt-md">
+        <a href={`/${stateSlug}/${citySlug}/ages/toddler`} class="tag">👶 Toddler (1–3)</a>
+        <a href={`/${stateSlug}/${citySlug}/ages/preschool`} class="tag">🧒 Preschool (3–5)</a>
+        <a href={`/${stateSlug}/${citySlug}/ages/school-age`} class="tag">🧑 School Age (5–12)</a>
+        <a href={`/${stateSlug}/${citySlug}/ages/teen`} class="tag">🧑‍🎓 Teen (12+)</a>
+        <a href={`/${stateSlug}/${citySlug}/ages/all-ages`} class="tag">👨‍👩‍👧‍👦 All Ages</a>
+      </div>
+
+      <div class="mt-md">
+        <a href={`/${stateSlug}/${citySlug}`} class="btn btn-outline">All {city.name} Playgrounds →</a>
+      </div>
+    </section>
+  </div>
+</Layout>

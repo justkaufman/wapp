@@ -1,0 +1,155 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  canonical?: string;
+  ogImage?: string;
+  jsonLd?: object | object[];
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description = 'Find the best playgrounds near you. PlaygroundFinder is the most comprehensive playground directory in the United States.',
+  canonical,
+  ogImage = 'https://playgroundfinder.com/og-default.jpg',
+  jsonLd,
+  noindex = false,
+} = Astro.props;
+
+const siteUrl = 'https://playgroundfinder.com';
+const canonicalUrl = canonical ?? (siteUrl + Astro.url.pathname);
+const adsenseClient = import.meta.env.ADSENSE_CLIENT;
+
+const navLinks = [
+  { href: '/playgrounds', label: 'Playgrounds' },
+  { href: '/features', label: 'Features' },
+  { href: '/guides', label: 'Guides' },
+];
+
+const currentPath = Astro.url.pathname;
+
+// Normalize jsonLd to array
+const schemas = jsonLd
+  ? Array.isArray(jsonLd) ? jsonLd : [jsonLd]
+  : [];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:site_name" content="PlaygroundFinder" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛝</text></svg>" />
+
+    <!-- Sitemap -->
+    <link rel="sitemap" href="/sitemaps/index.xml" />
+
+    <!-- JSON-LD Schemas -->
+    {schemas.map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
+
+    <!-- Google AdSense -->
+    {adsenseClient && (
+      <script
+        async
+        src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
+        crossorigin="anonymous"
+      />
+    )}
+
+    <slot name="head" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <a href="/" class="site-logo">
+          <span class="logo-icon">🛝</span>
+          PlaygroundFinder
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          {navLinks.map((link) => (
+            <a
+              href={link.href}
+              class={currentPath.startsWith(link.href) ? 'active' : ''}
+              aria-current={currentPath.startsWith(link.href) ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <slot />
+    </main>
+
+    <footer class="site-footer" aria-label="Site footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a href="/" class="footer-logo">🛝 PlaygroundFinder</a>
+            <p>
+              The most comprehensive playground directory in the United States.
+              Helping families find safe, fun outdoor play spaces since 2026.
+            </p>
+          </div>
+          <div class="footer-section">
+            <h3>Explore</h3>
+            <ul>
+              <li><a href="/playgrounds">All States</a></li>
+              <li><a href="/features">All Features</a></li>
+              <li><a href="/guides">Guides</a></li>
+            </ul>
+          </div>
+          <div class="footer-section">
+            <h3>Popular Features</h3>
+            <ul>
+              <li><a href="/features/splash-pad">Splash Pads</a></li>
+              <li><a href="/features/inclusive">Inclusive</a></li>
+              <li><a href="/features/nature-play">Nature Play</a></li>
+              <li><a href="/features/dog-friendly">Dog Friendly</a></li>
+            </ul>
+          </div>
+          <div class="footer-section">
+            <h3>Company</h3>
+            <ul>
+              <li><a href="/about">About</a></li>
+              <li><a href="/contact">Contact</a></li>
+              <li><a href="/privacy">Privacy Policy</a></li>
+              <li><a href="/sitemaps/index.xml">Sitemap</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>&copy; {new Date().getFullYear()} PlaygroundFinder. All rights reserved.</span>
+          <span>Data from OpenStreetMap contributors &amp; Google Places.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

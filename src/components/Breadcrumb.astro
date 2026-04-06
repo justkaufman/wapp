@@ -1,0 +1,32 @@
+---
+import { breadcrumbJsonLd } from '../lib/seo';
+
+interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  items: BreadcrumbItem[];
+}
+
+const { items } = Astro.props;
+const schema = breadcrumbJsonLd(items);
+---
+
+<script type="application/ld+json" set:html={JSON.stringify(schema)} />
+
+<nav aria-label="Breadcrumb" class="breadcrumb">
+  {items.map((item, idx) => (
+    <>
+      {idx > 0 && <span class="breadcrumb-sep" aria-hidden="true">›</span>}
+      {item.href && idx < items.length - 1 ? (
+        <a href={item.href}>{item.label}</a>
+      ) : (
+        <span class="breadcrumb-current" aria-current={idx === items.length - 1 ? 'page' : undefined}>
+          {item.label}
+        </span>
+      )}
+    </>
+  ))}
+</nav>

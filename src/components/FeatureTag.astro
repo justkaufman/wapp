@@ -1,0 +1,35 @@
+---
+import type { Feature } from '../lib/types';
+
+interface Props {
+  feature: Feature;
+  href?: string;
+  size?: 'sm' | 'md';
+}
+
+const { feature, href, size = 'md' } = Astro.props;
+---
+
+{href ? (
+  <a href={href} class:list={['tag', `tag--${size}`]} title={feature.description ?? feature.name}>
+    {feature.icon && <span class="tag-icon" aria-hidden="true">{feature.icon}</span>}
+    <span>{feature.name}</span>
+  </a>
+) : (
+  <span class:list={['tag', `tag--${size}`]} title={feature.description ?? feature.name}>
+    {feature.icon && <span class="tag-icon" aria-hidden="true">{feature.icon}</span>}
+    <span>{feature.name}</span>
+  </span>
+)}
+
+<style>
+  .tag--sm {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+  }
+
+  .tag--md {
+    font-size: 0.8125rem;
+    padding: 3px 10px;
+  }
+</style>

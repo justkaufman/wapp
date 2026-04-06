@@ -1,0 +1,149 @@
+---
+import Layout from '../../components/Layout.astro';
+import { getAllStates } from '../../lib/db';
+
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const states = await getAllStates(db);
+const totalPlaygrounds = states.reduce((sum, s) => sum + s.playground_count, 0);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Playgrounds by State – All 50 States',
+  url: 'https://playgroundfinder.com/playgrounds',
+  numberOfItems: states.length,
+  itemListElement: states.slice(0, 20).map((s, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    name: s.name,
+    url: `https://playgroundfinder.com/${s.slug}`,
+  })),
+};
+---
+
+<Layout
+  title="Playgrounds by State – All 50 States | PlaygroundFinder"
+  description={`Browse ${totalPlaygrounds.toLocaleString()} playgrounds across all 50 states. Find the best parks and play areas near you.`}
+  canonical="https://playgroundfinder.com/playgrounds"
+  jsonLd={jsonLd}
+>
+  <div class="container">
+    <div class="page-header">
+      <h1>Playgrounds Across the US</h1>
+      <p>
+        {totalPlaygrounds > 0
+          ? `Browse ${totalPlaygrounds.toLocaleString()} playgrounds across all 50 states.`
+          : 'Browse playgrounds across all 50 states.'}
+        {' '}Select your state to find parks and play areas near you.
+      </p>
+    </div>
+
+    {states.length > 0 ? (
+      <div class="states-grid">
+        {states.map((state) => (
+          <a href={`/${state.slug}`} class="state-card">
+            <span class="state-name">{state.name}</span>
+            <span class="state-count">
+              {state.playground_count > 0
+                ? `${state.playground_count.toLocaleString()} playground${state.playground_count !== 1 ? 's' : ''}`
+                : 'Coming soon'}
+            </span>
+          </a>
+        ))}
+      </div>
+    ) : (
+      <div class="notice notice-info">
+        <p>State data is being loaded. Check back soon!</p>
+      </div>
+    )}
+
+    <div class="mt-xl" style="background: var(--color-border-light); border-radius: var(--border-radius-lg); padding: var(--spacing-lg);">
+      <h2 class="mb-md">Browse by Feature</h2>
+      <p class="mb-md">Looking for something specific? Jump straight to feature-filtered playgrounds.</p>
+      <div class="features-quicklinks">
+        <a href="/features/splash-pad">💦 Splash Pads</a>
+        <a href="/features/inclusive">♿ Inclusive</a>
+        <a href="/features/nature-play">🌿 Nature Play</a>
+        <a href="/features/dog-friendly">🐕 Dog Friendly</a>
+        <a href="/features/covered">⛱️ Covered</a>
+        <a href="/features/restrooms">🚻 Restrooms</a>
+        <a href="/features/swings">🪀 Swings</a>
+        <a href="/features/slides">🛝 Slides</a>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .states-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--spacing-sm);
+  }
+
+  @media (min-width: 640px) {
+    .states-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  @media (min-width: 1024px) {
+    .states-grid { grid-template-columns: repeat(5, 1fr); }
+  }
+
+  .state-card {
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--spacing-md) var(--spacing-sm);
+    text-align: center;
+    text-decoration: none;
+    transition: box-shadow 0.15s, border-color 0.15s, transform 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+
+  .state-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+    text-decoration: none;
+  }
+
+  .state-name {
+    font-weight: 700;
+    color: var(--color-text);
+    font-size: 0.9375rem;
+  }
+
+  .state-count {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  .features-quicklinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+  }
+
+  .features-quicklinks a {
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--spacing-sm) var(--spacing-md);
+    font-weight: 500;
+    font-size: 0.9375rem;
+    color: var(--color-text);
+    text-decoration: none;
+    transition: border-color 0.15s, color 0.15s;
+  }
+
+  .features-quicklinks a:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    text-decoration: none;
+  }
+</style>

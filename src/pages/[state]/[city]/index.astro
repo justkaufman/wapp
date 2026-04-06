@@ -1,0 +1,141 @@
+---
+// Template 2: City Listing
+import Layout from '../../../components/Layout.astro';
+import PlaygroundCard from '../../../components/PlaygroundCard.astro';
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import AdSlot from '../../../components/AdSlot.astro';
+import FeatureTag from '../../../components/FeatureTag.astro';
+import {
+  getCity,
+  getPlaygroundsByCity,
+  getFeaturesByCity,
+  getNearbyCities,
+  getFeaturesForPlayground,
+  getAllFeatures,
+} from '../../../lib/db';
+import { cityTitle, cityDescription, cityJsonLd, cityUrl } from '../../../lib/seo';
+
+
+export const prerender = false;
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const { state: stateSlug, city: citySlug } = Astro.params;
+if (!stateSlug || !citySlug) return new Response(null, { status: 404 });
+
+const city = await getCity(db, stateSlug, citySlug);
+if (!city) return new Response(null, { status: 404 });
+
+const [playgrounds, featureCounts, nearbyCities, allFeatures] = await Promise.all([
+  getPlaygroundsByCity(db, city.id),
+  getFeaturesByCity(db, city.id),
+  city.lat && city.lng ? getNearbyCities(db, city.lat, city.lng, city.state_id, 5) : [],
+  getAllFeatures(db),
+]);
+
+// Thin page gate: require at least 2 published playgrounds
+if (playgrounds.length < 2) return new Response(null, { status: 404 });
+
+// Get features for each playground
+const playgroundFeatures = await Promise.all(
+  playgrounds.map((p) => getFeaturesForPlayground(db, p.id))
+);
+
+const featureMap = new Map(allFeatures.map((f) => [f.id, f]));
+
+const title = cityTitle(city.name, city.state_name, playgrounds.length);
+const description = cityDescription(city.name, city.state_name, playgrounds.length);
+const canonical = cityUrl(city.state_slug, city.slug);
+const jsonLd = cityJsonLd(city, playgrounds);
+---
+
+<Layout {title} {description} {canonical} {jsonLd}>
+  <div class="container">
+    <Breadcrumb items={[
+      { label: 'Home', href: '/' },
+      { label: 'Playgrounds', href: '/playgrounds' },
+      { label: city.state_name, href: `/${city.state_slug}` },
+      { label: city.name },
+    ]} />
+
+    <div class="page-header">
+      <h1>Playgrounds in {city.name}, {city.state_name}</h1>
+      <p>
+        {playgrounds.length} playground{playgrounds.length !== 1 ? 's' : ''} found in {city.name}.
+        {city.description && ` ${city.description}`}
+      </p>
+    </div>
+
+    <!-- Filter bar -->
+    {featureCounts.length > 0 && (
+      <div class="filter-bar" id="filter-bar" role="navigation" aria-label="Filter by feature">
+        <span class="filter-bar-label">Filter:</span>
+        <button class="tag filter-btn active" data-filter="all">All ({playgrounds.length})</button>
+        {featureCounts.slice(0, 8).map(({ feature_slug, feature_name, feature_icon, count }) => (
+          <a href={`/${stateSlug}/${citySlug}/features/${feature_slug}`} class="tag">
+            {feature_icon && <span class="tag-icon" aria-hidden="true">{feature_icon}</span>}
+            {feature_name}
+            <span style="color: var(--color-text-light); font-size: 0.75rem;">({count})</span>
+          </a>
+        ))}
+        <span class="filter-bar-label" style="margin-left: auto;">Age:</span>
+        <a href={`/${stateSlug}/${citySlug}/ages/toddler`} class="tag">Toddler</a>
+        <a href={`/${stateSlug}/${citySlug}/ages/preschool`} class="tag">Preschool</a>
+        <a href={`/${stateSlug}/${citySlug}/ages/school-age`} class="tag">School Age</a>
+      </div>
+    )}
+
+    <AdSlot slot="mid-content" />
+
+    <!-- Playground grid -->
+    <div class="grid-3" id="playground-grid" aria-label="Playgrounds list">
+      {playgrounds.map((p, idx) => (
+        <PlaygroundCard
+          playground={p}
+          citySlug={citySlug}
+          stateSlug={stateSlug}
+          features={playgroundFeatures[idx]}
+        />
+      ))}
+    </div>
+
+    <AdSlot slot="bottom" />
+
+    <!-- Nearby cities -->
+    {nearbyCities.length > 0 && (
+      <section class="mt-xl" aria-labelledby="nearby-heading">
+        <h2 id="nearby-heading">Nearby Cities</h2>
+        <div class="tags-list mt-md">
+          {nearbyCities.map((c) => (
+            <a href={`/${stateSlug}/${c.slug}`} class="tag">
+              {c.name} ({c.playground_count})
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <!-- Feature cross-links -->
+    {featureCounts.length > 0 && (
+      <section class="mt-xl" aria-labelledby="feat-links-heading">
+        <h2 id="feat-links-heading">Filter Playgrounds in {city.name}</h2>
+        <div class="tags-list mt-md">
+          {featureCounts.map(({ feature_slug, feature_name, feature_icon, count }) => (
+            <a href={`/${stateSlug}/${citySlug}/features/${feature_slug}`} class="tag">
+              {feature_icon && <span class="tag-icon" aria-hidden="true">{feature_icon}</span>}
+              {feature_name} ({count})
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <!-- Back to state -->
+    <div class="mt-lg">
+      <a href={`/${stateSlug}`} class="btn btn-outline">
+        ← All {city.state_name} Playgrounds
+      </a>
+    </div>
+  </div>
+</Layout>

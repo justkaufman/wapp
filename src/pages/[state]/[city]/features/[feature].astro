@@ -1,0 +1,89 @@
+---
+// Template 5: City + Feature Filter
+import Layout from '../../../../components/Layout.astro';
+import PlaygroundCard from '../../../../components/PlaygroundCard.astro';
+import Breadcrumb from '../../../../components/Breadcrumb.astro';
+import AdSlot from '../../../../components/AdSlot.astro';
+import {
+  getCity,
+  getFeature,
+  getPlaygroundsByFeature,
+  getFeaturesForPlayground,
+} from '../../../../lib/db';
+import { filterTitle, filterDescription } from '../../../../lib/seo';
+
+
+export const prerender = false;
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const { state: stateSlug, city: citySlug, feature: featureSlug } = Astro.params;
+if (!stateSlug || !citySlug || !featureSlug) return new Response(null, { status: 404 });
+
+const [city, feature] = await Promise.all([
+  getCity(db, stateSlug, citySlug),
+  getFeature(db, featureSlug),
+]);
+if (!city || !feature) return new Response(null, { status: 404 });
+
+const playgrounds = await getPlaygroundsByFeature(db, feature.id, city.id);
+
+// Thin page gate: require at least 3 playgrounds
+if (playgrounds.length < 3) return new Response(null, { status: 404 });
+
+const playgroundFeatures = await Promise.all(
+  playgrounds.map((p) => getFeaturesForPlayground(db, p.id))
+);
+
+const title = filterTitle('feature', feature.name, city.name, city.state_name);
+const description = filterDescription('feature', feature.name, playgrounds.length, city.name, city.state_name);
+const canonical = `https://playgroundfinder.com/${stateSlug}/${citySlug}/features/${featureSlug}`;
+---
+
+<Layout {title} {description} {canonical}>
+  <div class="container">
+    <Breadcrumb items={[
+      { label: 'Home', href: '/' },
+      { label: 'Playgrounds', href: '/playgrounds' },
+      { label: city.state_name, href: `/${city.state_slug}` },
+      { label: city.name, href: `/${city.state_slug}/${city.slug}` },
+      { label: feature.name },
+    ]} />
+
+    <div class="page-header">
+      <h1>
+        {feature.icon && <span aria-hidden="true">{feature.icon}</span>}
+        {feature.name} Playgrounds in {city.name}, {city.state_name}
+      </h1>
+      <p>
+        {playgrounds.length} playground{playgrounds.length !== 1 ? 's' : ''} with {feature.name.toLowerCase()} in {city.name}.
+        {feature.description && ` ${feature.description}`}
+      </p>
+    </div>
+
+    <AdSlot slot="mid-content" />
+
+    <div class="grid-3" aria-label="Filtered playground list">
+      {playgrounds.map((p, idx) => (
+        <PlaygroundCard
+          playground={p}
+          citySlug={citySlug}
+          stateSlug={stateSlug}
+          features={playgroundFeatures[idx]}
+        />
+      ))}
+    </div>
+
+    <AdSlot slot="bottom" />
+
+    <section class="mt-xl" aria-label="Related links">
+      <h2>Explore More</h2>
+      <div class="tags-list mt-md">
+        <a href={`/${stateSlug}/${citySlug}`} class="tag">All {city.name} Playgrounds</a>
+        <a href={`/${stateSlug}/features/${featureSlug}`} class="tag">{feature.name} in {city.state_name}</a>
+        <a href={`/features/${featureSlug}`} class="tag">{feature.name} Nationally</a>
+      </div>
+    </section>
+  </div>
+</Layout>

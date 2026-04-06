@@ -1,0 +1,136 @@
+---
+// Template 7a: State + Feature Filter
+import Layout from '../../../components/Layout.astro';
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import AdSlot from '../../../components/AdSlot.astro';
+import {
+  getState,
+  getFeature,
+  getCitiesWithFeature,
+} from '../../../lib/db';
+import { filterTitle, filterDescription } from '../../../lib/seo';
+
+
+export const prerender = false;
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const { state: stateSlug, feature: featureSlug } = Astro.params;
+if (!stateSlug || !featureSlug) return new Response(null, { status: 404 });
+
+const [state, feature] = await Promise.all([
+  getState(db, stateSlug),
+  getFeature(db, featureSlug),
+]);
+if (!state || !feature) return new Response(null, { status: 404 });
+
+const cities = await getCitiesWithFeature(db, state.id, feature.id);
+const totalPlaygrounds = cities.reduce((sum, c) => sum + c.feature_count, 0);
+
+if (totalPlaygrounds === 0) return new Response(null, { status: 404 });
+
+const title = filterTitle('feature', feature.name, undefined, state.name);
+const description = filterDescription('feature', feature.name, totalPlaygrounds, undefined, state.name);
+const canonical = `https://playgroundfinder.com/${stateSlug}/features/${featureSlug}`;
+---
+
+<Layout {title} {description} {canonical}>
+  <div class="container">
+    <Breadcrumb items={[
+      { label: 'Home', href: '/' },
+      { label: 'Playgrounds', href: '/playgrounds' },
+      { label: state.name, href: `/${state.slug}` },
+      { label: `${feature.name} Playgrounds` },
+    ]} />
+
+    <div class="page-header">
+      <h1>
+        {feature.icon && <span aria-hidden="true">{feature.icon}</span>}
+        {feature.name} Playgrounds in {state.name}
+      </h1>
+      <p>
+        {totalPlaygrounds} {feature.name.toLowerCase()} playground{totalPlaygrounds !== 1 ? 's' : ''} across {cities.length} {cities.length === 1 ? 'city' : 'cities'} in {state.name}.
+        {feature.description && ` ${feature.description}`}
+      </p>
+    </div>
+
+    <AdSlot slot="mid-content" />
+
+    <section aria-labelledby="cities-heading">
+      <h2 id="cities-heading">Cities with {feature.name} Playgrounds</h2>
+      <div class="cities-grid mt-md">
+        {cities.map((city) => (
+          <a href={`/${stateSlug}/${city.slug}/features/${featureSlug}`} class="city-feature-card">
+            <div class="city-feature-name">{city.name}</div>
+            <div class="city-feature-count">
+              {city.feature_count} {feature.name.toLowerCase()} playground{city.feature_count !== 1 ? 's' : ''}
+            </div>
+            <div class="city-feature-action">Browse →</div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <AdSlot slot="bottom" />
+
+    <section class="mt-xl" aria-label="Related links">
+      <h2>Explore More</h2>
+      <div class="tags-list mt-md">
+        <a href={`/${stateSlug}`} class="tag">All {state.name} Playgrounds</a>
+        <a href={`/features/${featureSlug}`} class="tag">{feature.name} Playgrounds Nationally</a>
+        <a href="/playgrounds" class="tag">All States</a>
+      </div>
+    </section>
+  </div>
+</Layout>
+
+<style>
+  .cities-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--spacing-sm);
+  }
+
+  @media (min-width: 640px) {
+    .cities-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (min-width: 1024px) {
+    .cities-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  .city-feature-card {
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--spacing-md);
+    text-decoration: none;
+    transition: box-shadow 0.15s, border-color 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .city-feature-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-md);
+    text-decoration: none;
+  }
+
+  .city-feature-name {
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  .city-feature-count {
+    font-size: 0.875rem;
+    color: var(--color-primary);
+  }
+
+  .city-feature-action {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    margin-top: var(--spacing-xs);
+  }
+</style>

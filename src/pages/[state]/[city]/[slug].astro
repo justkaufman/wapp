@@ -1,0 +1,503 @@
+---
+// Template 1: Playground Detail
+import Layout from '../../../components/Layout.astro';
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import PlaygroundCard from '../../../components/PlaygroundCard.astro';
+import FeatureTag from '../../../components/FeatureTag.astro';
+import StarRating from '../../../components/StarRating.astro';
+import AdSlot from '../../../components/AdSlot.astro';
+import {
+  getPlayground,
+  getFeaturesForPlayground,
+  getNearbyPlaygrounds,
+  getPlaygroundsByFeature,
+  getFeaturesForPlayground as getFeaturesFn,
+} from '../../../lib/db';
+import {
+  playgroundTitle,
+  playgroundDescription,
+  playgroundJsonLd,
+  playgroundUrl,
+} from '../../../lib/seo';
+
+
+export const prerender = false;
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const { state: stateSlug, city: citySlug, slug } = Astro.params;
+if (!stateSlug || !citySlug || !slug) return new Response(null, { status: 404 });
+
+const playground = await getPlayground(db, stateSlug, citySlug, slug);
+if (!playground || playground.status !== 'published') return new Response(null, { status: 404 });
+
+const [features, nearbyPlaygrounds] = await Promise.all([
+  getFeaturesForPlayground(db, playground.id),
+  getNearbyPlaygrounds(db, playground.lat, playground.lng, playground.city_id, 3),
+]);
+
+// Get nearby playground features
+const nearbyFeatures = await Promise.all(
+  nearbyPlaygrounds.map((p) => getFeaturesFn(db, p.id))
+);
+
+// Feature cross-links: find playgrounds in other cities with same features
+const featureCrossLinks = features.length > 0
+  ? await getPlaygroundsByFeature(db, features[0].id)
+  : [];
+const crossLinkPlaygrounds = featureCrossLinks
+  .filter((p) => p.city_id !== playground.city_id)
+  .slice(0, 3);
+
+// Parse photos
+let photos: string[] = [];
+if (playground.photos) {
+  try {
+    const parsed = JSON.parse(playground.photos);
+    if (Array.isArray(parsed)) {
+      photos = parsed.map((k: string) =>
+        k.startsWith('http') ? k : `https://r2.playgroundfinder.com/${k}`
+      );
+    }
+  } catch { /* ignore */ }
+}
+
+const title = playgroundTitle(playground.name, playground.city_name, playground.state_name);
+const description = playgroundDescription(playground, playground.city_name, playground.state_name);
+const canonical = playgroundUrl(playground.state_slug, playground.city_slug, playground.slug);
+const jsonLd = playgroundJsonLd(playground, features);
+const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${playground.lat},${playground.lng}`;
+const mapsDirectionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${playground.lat},${playground.lng}`;
+---
+
+<Layout {title} {description} {canonical} {jsonLd}>
+  <div class="container">
+    <Breadcrumb items={[
+      { label: 'Home', href: '/' },
+      { label: 'Playgrounds', href: '/playgrounds' },
+      { label: playground.state_name, href: `/${playground.state_slug}` },
+      { label: playground.city_name, href: `/${playground.state_slug}/${playground.city_slug}` },
+      { label: playground.name },
+    ]} />
+
+    <div class="detail-layout">
+      <!-- Main content -->
+      <article class="detail-main">
+        <!-- Photo gallery -->
+        {photos.length > 0 && (
+          <div class="photo-gallery">
+            <img
+              src={photos[0]}
+              alt={`${playground.name} – main photo`}
+              width="800"
+              height="480"
+              class="photo-main"
+              loading="eager"
+            />
+            {photos.length > 1 && (
+              <div class="photo-thumbs">
+                {photos.slice(1, 5).map((url, i) => (
+                  <img
+                    src={url}
+                    alt={`${playground.name} – photo ${i + 2}`}
+                    width="200"
+                    height="150"
+                    loading="lazy"
+                    class="photo-thumb"
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <header class="detail-header">
+          <h1>{playground.name}</h1>
+          <div class="detail-meta">
+            <StarRating rating={playground.rating} count={playground.review_count} />
+            {playground.age_range && (
+              <span class="age-badge">{playground.age_range}</span>
+            )}
+            {playground.address && (
+              <span class="detail-address">📍 {playground.address}, {playground.city_name}, {playground.state_name}</span>
+            )}
+          </div>
+
+          {features.length > 0 && (
+            <div class="tags-list mt-md">
+              {features.map((f) => (
+                <FeatureTag
+                  feature={f}
+                  href={`/${playground.state_slug}/${playground.city_slug}/features/${f.slug}`}
+                />
+              ))}
+            </div>
+          )}
+        </header>
+
+        {playground.description && (
+          <section class="detail-section prose" aria-labelledby="about-heading">
+            <h2 id="about-heading">About {playground.name}</h2>
+            <p>{playground.description}</p>
+          </section>
+        )}
+
+        <AdSlot slot="mid-content" />
+
+        <!-- Info table -->
+        <section class="detail-section" aria-labelledby="info-heading">
+          <h2 id="info-heading">Playground Information</h2>
+          <dl class="info-table">
+            {playground.address && (
+              <>
+                <dt>Address</dt>
+                <dd>
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
+                    {playground.address}, {playground.city_name}, {playground.state_name}
+                  </a>
+                </dd>
+              </>
+            )}
+            {playground.hours && (
+              <>
+                <dt>Hours</dt>
+                <dd>{playground.hours}</dd>
+              </>
+            )}
+            {playground.phone && (
+              <>
+                <dt>Phone</dt>
+                <dd><a href={`tel:${playground.phone}`}>{playground.phone}</a></dd>
+              </>
+            )}
+            {playground.website && (
+              <>
+                <dt>Website</dt>
+                <dd><a href={playground.website} target="_blank" rel="noopener noreferrer">{playground.website}</a></dd>
+              </>
+            )}
+            {playground.age_range && (
+              <>
+                <dt>Ages</dt>
+                <dd>{playground.age_range}</dd>
+              </>
+            )}
+            <dt>Last Updated</dt>
+            <dd>{playground.last_verified ?? playground.updated_at?.slice(0, 10) ?? 'N/A'}</dd>
+          </dl>
+        </section>
+
+        <!-- Map -->
+        <section class="detail-section" aria-labelledby="map-heading">
+          <h2 id="map-heading">Location</h2>
+          <div class="map-section">
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="map-link"
+              aria-label={`Open ${playground.name} in Google Maps`}
+            >
+              🗺️ View on Google Maps
+            </a>
+          </div>
+          <div class="map-actions mt-md">
+            <a href={mapsDirectionsUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              Get Directions
+            </a>
+          </div>
+        </section>
+
+        <!-- Features detail -->
+        {features.length > 0 && (
+          <section class="detail-section" aria-labelledby="features-heading">
+            <h2 id="features-heading">Features & Amenities</h2>
+            <div class="features-grid mt-md">
+              {features.map((f) => (
+                <a href={`/${playground.state_slug}/${playground.city_slug}/features/${f.slug}`} class="feature-item">
+                  {f.icon && <span class="feature-item-icon" aria-hidden="true">{f.icon}</span>}
+                  <div>
+                    <div class="feature-item-name">{f.name}</div>
+                    {f.description && <div class="feature-item-desc">{f.description}</div>}
+                  </div>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <!-- Cross-links: same feature, other cities -->
+        {crossLinkPlaygrounds.length > 0 && features.length > 0 && (
+          <section class="detail-section" aria-labelledby="similar-heading">
+            <h2 id="similar-heading">{features[0].name} Playgrounds in Other Cities</h2>
+            <div class="grid-3 mt-md">
+              {crossLinkPlaygrounds.map((p) => (
+                <PlaygroundCard
+                  playground={p}
+                  citySlug={p.city_slug}
+                  stateSlug={p.state_slug}
+                  showCity={true}
+                />
+              ))}
+            </div>
+            <div class="mt-md">
+              <a href={`/features/${features[0].slug}`} class="btn btn-outline">
+                All {features[0].name} Playgrounds →
+              </a>
+            </div>
+          </section>
+        )}
+
+        <AdSlot slot="bottom" />
+      </article>
+
+      <!-- Sidebar -->
+      <aside class="detail-sidebar">
+        <!-- Nearby playgrounds -->
+        {nearbyPlaygrounds.length > 0 && (
+          <section aria-labelledby="nearby-heading">
+            <h2 id="nearby-heading" class="sidebar-heading">Nearby Playgrounds</h2>
+            <div class="nearby-list">
+              {nearbyPlaygrounds.map((p, idx) => (
+                <PlaygroundCard
+                  playground={p}
+                  citySlug={citySlug}
+                  stateSlug={stateSlug}
+                  features={nearbyFeatures[idx]}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <!-- Feature filters -->
+        {features.length > 0 && (
+          <section class="mt-lg" aria-labelledby="filter-heading">
+            <h3 id="filter-heading" class="sidebar-heading">More in {playground.city_name}</h3>
+            <div class="tags-list">
+              {features.map((f) => (
+                <a href={`/${playground.state_slug}/${playground.city_slug}/features/${f.slug}`} class="tag">
+                  {f.icon && <span class="tag-icon" aria-hidden="true">{f.icon}</span>}
+                  {f.name}
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <!-- Internal nav links -->
+        <section class="mt-lg sidebar-links" aria-label="Related pages">
+          <h3 class="sidebar-heading">Browse More</h3>
+          <ul class="sidebar-nav">
+            <li><a href={`/${playground.state_slug}/${playground.city_slug}`}>All {playground.city_name} Playgrounds</a></li>
+            <li><a href={`/${playground.state_slug}`}>All {playground.state_name} Playgrounds</a></li>
+            <li><a href="/playgrounds">All States</a></li>
+            {features.slice(0, 3).map((f) => (
+              <li>
+                <a href={`/features/${f.slug}`}>{f.name} Playgrounds Nationally</a>
+              </li>
+            ))}
+            {features.slice(0, 2).map((f) => (
+              <li>
+                <a href={`/${playground.state_slug}/features/${f.slug}`}>{f.name} in {playground.state_name}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .detail-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--spacing-xl);
+  }
+
+  @media (min-width: 1024px) {
+    .detail-layout {
+      grid-template-columns: 1fr 320px;
+      align-items: start;
+    }
+  }
+
+  .detail-main {
+    min-width: 0;
+  }
+
+  .photo-gallery {
+    margin-bottom: var(--spacing-lg);
+    border-radius: var(--border-radius-lg);
+    overflow: hidden;
+  }
+
+  .photo-main {
+    width: 100%;
+    aspect-ratio: 5 / 3;
+    object-fit: cover;
+  }
+
+  .photo-thumbs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .photo-thumb {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  .detail-header {
+    margin-bottom: var(--spacing-lg);
+  }
+
+  .detail-header h1 {
+    margin-bottom: var(--spacing-sm);
+  }
+
+  .detail-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-sm);
+  }
+
+  .detail-address {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+
+  .age-badge {
+    background: var(--color-secondary-light);
+    color: var(--color-secondary-dark);
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+
+  .detail-section {
+    margin-top: var(--spacing-xl);
+    padding-top: var(--spacing-lg);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .detail-section h2 {
+    margin-bottom: var(--spacing-md);
+  }
+
+  .info-table {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: var(--spacing-sm) var(--spacing-md);
+  }
+
+  .info-table dt {
+    font-weight: 600;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  .info-table dd {
+    color: var(--color-text);
+    font-size: 0.9375rem;
+  }
+
+  .info-table dd a {
+    color: var(--color-primary);
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--spacing-sm);
+  }
+
+  @media (min-width: 640px) {
+    .features-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .feature-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: var(--color-border-light);
+    border-radius: var(--border-radius);
+    text-decoration: none;
+    transition: background 0.15s;
+    border: 1px solid var(--color-border);
+  }
+
+  .feature-item:hover {
+    background: #E8F5E9;
+    border-color: var(--color-primary-light);
+    text-decoration: none;
+  }
+
+  .feature-item-icon {
+    font-size: 1.25rem;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .feature-item-name {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: var(--color-text);
+  }
+
+  .feature-item-desc {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    margin-top: 2px;
+  }
+
+  .detail-sidebar {
+    position: sticky;
+    top: 80px;
+  }
+
+  .sidebar-heading {
+    font-size: 1rem;
+    margin-bottom: var(--spacing-sm);
+    padding-bottom: var(--spacing-xs);
+    border-bottom: 2px solid var(--color-primary);
+  }
+
+  .nearby-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+  }
+
+  .sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+
+  .sidebar-nav li a {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    padding: var(--spacing-xs) 0;
+    display: block;
+    border-bottom: 1px solid var(--color-border-light);
+  }
+
+  .sidebar-nav li a:hover {
+    color: var(--color-primary);
+  }
+
+  .map-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+  }
+</style>

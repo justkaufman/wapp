@@ -1,0 +1,165 @@
+---
+import type { Playground, PlaygroundWithCity, Feature } from '../lib/types';
+import StarRating from './StarRating.astro';
+import FeatureTag from './FeatureTag.astro';
+
+interface Props {
+  playground: Playground | PlaygroundWithCity;
+  citySlug: string;
+  stateSlug: string;
+  features?: Feature[];
+  showCity?: boolean;
+}
+
+const { playground, citySlug, stateSlug, features = [], showCity = false } = Astro.props;
+
+const detailUrl = `/${stateSlug}/${citySlug}/${playground.slug}`;
+const topFeatures = features.slice(0, 3);
+
+// Try to get first photo
+let firstPhoto: string | null = null;
+if (playground.photos) {
+  try {
+    const photos = JSON.parse(playground.photos);
+    if (Array.isArray(photos) && photos.length > 0) {
+      const key = photos[0];
+      firstPhoto = key.startsWith('http') ? key : `https://r2.playgroundfinder.com/${key}`;
+    }
+  } catch { /* ignore */ }
+}
+
+const cityName = 'city_name' in playground ? playground.city_name : '';
+const stateName = 'state_name' in playground ? playground.state_name : '';
+---
+
+<article class="card playground-card">
+  {firstPhoto && (
+    <a href={detailUrl} class="card-img-link" tabindex="-1" aria-hidden="true">
+      <img
+        src={firstPhoto}
+        alt={playground.name}
+        loading="lazy"
+        width="400"
+        height="240"
+        class="card-img"
+      />
+    </a>
+  )}
+  <div class="card-body">
+    <h3 class="card-title">
+      <a href={detailUrl}>{playground.name}</a>
+    </h3>
+
+    <div class="card-meta">
+      <StarRating rating={playground.rating} count={playground.review_count} />
+      {playground.age_range && (
+        <span class="age-badge">{playground.age_range}</span>
+      )}
+    </div>
+
+    {playground.address && (
+      <p class="card-address">
+        📍 {playground.address}
+        {showCity && cityName && `, ${cityName}`}
+        {showCity && stateName && `, ${stateName}`}
+      </p>
+    )}
+
+    {topFeatures.length > 0 && (
+      <div class="tags-list mt-sm">
+        {topFeatures.map((f) => (
+          <FeatureTag
+            feature={f}
+            href={`/${stateSlug}/${citySlug}/features/${f.slug}`}
+            size="sm"
+          />
+        ))}
+        {features.length > 3 && (
+          <span class="tag tag--sm tag--more">+{features.length - 3} more</span>
+        )}
+      </div>
+    )}
+
+    <a href={detailUrl} class="card-link-more">
+      View playground →
+    </a>
+  </div>
+</article>
+
+<style>
+  .playground-card {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .card-img-link {
+    display: block;
+    aspect-ratio: 5 / 3;
+    overflow: hidden;
+  }
+
+  .card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+  }
+
+  .playground-card:hover .card-img {
+    transform: scale(1.03);
+  }
+
+  .card-body {
+    padding: var(--spacing-md);
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .card-body .card-title {
+    font-size: 1rem;
+    margin-bottom: var(--spacing-xs);
+  }
+
+  .age-badge {
+    background: var(--color-secondary-light);
+    color: var(--color-secondary-dark);
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+
+  .card-address {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    margin-top: var(--spacing-xs);
+    margin-bottom: 0;
+  }
+
+  .tag--more {
+    background: var(--color-border-light);
+    color: var(--color-text-light);
+    cursor: default;
+  }
+
+  .tag--more:hover {
+    background: var(--color-border-light);
+    color: var(--color-text-light);
+    border-color: var(--color-border);
+  }
+
+  .card-link-more {
+    margin-top: auto;
+    padding-top: var(--spacing-sm);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+
+  .card-link-more:hover {
+    text-decoration: underline;
+  }
+</style>

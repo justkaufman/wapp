@@ -1,0 +1,53 @@
+---
+interface Props {
+  rating: number; // 0–5
+  count?: number;
+  showCount?: boolean;
+}
+
+const { rating, count = 0, showCount = true } = Astro.props;
+
+// Clamp rating to 0-5
+const r = Math.max(0, Math.min(5, rating));
+const fullStars = Math.floor(r);
+const halfStar = r - fullStars >= 0.4;
+const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+
+function ratingLabel(val: number): string {
+  if (val >= 4.5) return 'Exceptional';
+  if (val >= 4) return 'Great';
+  if (val >= 3) return 'Good';
+  if (val >= 2) return 'Fair';
+  if (val > 0) return 'Poor';
+  return 'Not rated';
+}
+---
+
+<span
+  class="star-rating"
+  aria-label={`${r > 0 ? r.toFixed(1) + ' out of 5 stars' : 'No ratings yet'}${count > 0 ? `, ${count} reviews` : ''}`}
+  title={ratingLabel(r)}
+>
+  <span class="stars" aria-hidden="true">
+    {Array.from({ length: fullStars }, () => '★').join('')}
+    {halfStar ? '½' : ''}
+    {Array.from({ length: emptyStars }, () => '☆').join('')}
+  </span>
+  {r > 0 && (
+    <span class="rating-value">{r.toFixed(1)}</span>
+  )}
+  {showCount && count > 0 && (
+    <span class="star-count">({count.toLocaleString()})</span>
+  )}
+  {r === 0 && (
+    <span class="star-count">No ratings</span>
+  )}
+</span>
+
+<style>
+  .rating-value {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+</style>

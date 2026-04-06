@@ -1,0 +1,242 @@
+---
+import Layout from '../components/Layout.astro';
+---
+
+<Layout
+  title="Contact PlaygroundFinder – Submit a Playground or Report an Issue"
+  description="Contact PlaygroundFinder to submit a new playground listing, report inaccurate information, or get in touch with our team."
+  canonical="https://playgroundfinder.com/contact"
+>
+  <div class="container">
+    <div class="content-container">
+      <div class="page-header">
+        <h1>Contact Us</h1>
+        <p>We'd love to hear from you. Submit a playground, report an issue, or just say hello.</p>
+      </div>
+
+      <div class="contact-grid">
+        <!-- Submit a playground -->
+        <section class="contact-form-section">
+          <h2>Submit a Playground</h2>
+          <p>Know a playground we haven't listed? Tell us about it!</p>
+          <form
+            class="contact-form mt-md"
+            action="/api/submit-playground"
+            method="post"
+            aria-label="Submit a playground"
+          >
+            <div class="form-group">
+              <label for="pg-name">Playground Name <span aria-hidden="true">*</span></label>
+              <input
+                type="text"
+                id="pg-name"
+                name="name"
+                required
+                placeholder="e.g. Riverside Park Playground"
+                aria-required="true"
+              />
+            </div>
+            <div class="form-group">
+              <label for="pg-address">Address <span aria-hidden="true">*</span></label>
+              <input
+                type="text"
+                id="pg-address"
+                name="address"
+                required
+                placeholder="123 Main St, City, State, ZIP"
+                aria-required="true"
+              />
+            </div>
+            <div class="form-group">
+              <label for="pg-features">Notable Features</label>
+              <input
+                type="text"
+                id="pg-features"
+                name="features"
+                placeholder="e.g. splash pad, swings, picnic tables, fully fenced"
+              />
+            </div>
+            <div class="form-group">
+              <label for="pg-email">Your Email (optional)</label>
+              <input
+                type="email"
+                id="pg-email"
+                name="email"
+                placeholder="you@example.com"
+              />
+            </div>
+            <div class="form-group">
+              <label for="pg-notes">Additional Notes</label>
+              <textarea
+                id="pg-notes"
+                name="notes"
+                rows="3"
+                placeholder="Anything else we should know about this playground?"
+              ></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Submit Playground</button>
+          </form>
+        </section>
+
+        <!-- Report inaccurate info -->
+        <section class="contact-form-section">
+          <h2>Report Inaccurate Info</h2>
+          <p>Is a listing outdated, incorrect, or does a playground no longer exist?</p>
+          <form
+            class="contact-form mt-md"
+            action="/api/report-issue"
+            method="post"
+            aria-label="Report inaccurate information"
+          >
+            <div class="form-group">
+              <label for="report-url">Playground URL <span aria-hidden="true">*</span></label>
+              <input
+                type="url"
+                id="report-url"
+                name="url"
+                required
+                placeholder="https://playgroundfinder.com/..."
+                aria-required="true"
+              />
+            </div>
+            <div class="form-group">
+              <label for="report-issue">What's Wrong? <span aria-hidden="true">*</span></label>
+              <select id="report-issue" name="issue_type" required aria-required="true">
+                <option value="">Select an issue type…</option>
+                <option value="closed">Playground is permanently closed</option>
+                <option value="wrong-location">Wrong location or address</option>
+                <option value="wrong-name">Wrong name</option>
+                <option value="wrong-features">Features are incorrect</option>
+                <option value="wrong-hours">Hours are incorrect</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="report-details">Details <span aria-hidden="true">*</span></label>
+              <textarea
+                id="report-details"
+                name="details"
+                required
+                rows="3"
+                placeholder="Please describe what's incorrect and what the correct information is."
+                aria-required="true"
+              ></textarea>
+            </div>
+            <div class="form-group">
+              <label for="report-email">Your Email (optional)</label>
+              <input
+                type="email"
+                id="report-email"
+                name="email"
+                placeholder="you@example.com"
+              />
+            </div>
+            <button type="submit" class="btn btn-primary">Submit Report</button>
+          </form>
+        </section>
+      </div>
+
+      <!-- Direct contact -->
+      <div class="direct-contact mt-xl">
+        <h2>Get in Touch</h2>
+        <p>
+          For press inquiries, partnership opportunities, or general questions,
+          email us directly:
+        </p>
+        <p class="mt-sm">
+          <a href="mailto:hello@playgroundfinder.com" class="email-link">
+            hello@playgroundfinder.com
+          </a>
+        </p>
+        <p class="mt-md text-muted" style="font-size: 0.875rem;">
+          We typically respond within 2–3 business days. For urgent playground safety concerns,
+          please contact your local parks and recreation department directly.
+        </p>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .content-container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: var(--spacing-lg) 0;
+  }
+
+  .contact-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--spacing-xl);
+  }
+
+  @media (min-width: 768px) {
+    .contact-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .contact-form-section h2 {
+    margin-bottom: var(--spacing-xs);
+  }
+
+  .contact-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+
+  .form-group label {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: var(--color-text);
+  }
+
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    padding: var(--spacing-sm) var(--spacing-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    font-size: 0.9375rem;
+    background: var(--color-bg-card);
+    color: var(--color-text);
+    transition: border-color 0.15s, box-shadow 0.15s;
+    width: 100%;
+  }
+
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.1);
+  }
+
+  .form-group textarea {
+    resize: vertical;
+    min-height: 80px;
+  }
+
+  .form-group span[aria-hidden="true"] {
+    color: var(--color-accent);
+  }
+
+  .direct-contact {
+    padding: var(--spacing-lg);
+    background: var(--color-border-light);
+    border-radius: var(--border-radius-lg);
+  }
+
+  .email-link {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--color-primary);
+  }
+</style>

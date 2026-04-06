@@ -1,0 +1,128 @@
+---
+import Layout from '../../components/Layout.astro';
+import { getAllFeatures } from '../../lib/db';
+
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const features = await getAllFeatures(db);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Playground Features Directory',
+  url: 'https://playgroundfinder.com/features',
+  numberOfItems: features.length,
+  itemListElement: features.map((f, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    name: f.name,
+    url: `https://playgroundfinder.com/features/${f.slug}`,
+  })),
+};
+---
+
+<Layout
+  title="Playground Features – Filter by Splash Pads, Inclusive, & More | PlaygroundFinder"
+  description="Browse playgrounds by feature. Find splash pads, inclusive playgrounds, nature play areas, dog-friendly parks, and more across the United States."
+  canonical="https://playgroundfinder.com/features"
+  jsonLd={jsonLd}
+>
+  <div class="container">
+    <div class="page-header">
+      <h1>Browse Playgrounds by Feature</h1>
+      <p>Find exactly the kind of playground your family is looking for. Filter by amenities, equipment, and special features.</p>
+    </div>
+
+    <div class="features-list">
+      {features.map((feature) => (
+        <a href={`/features/${feature.slug}`} class="feature-card">
+          <div class="feature-card-icon" aria-hidden="true">{feature.icon}</div>
+          <div class="feature-card-content">
+            <h2 class="feature-card-title">{feature.name}</h2>
+            {feature.description && (
+              <p class="feature-card-desc">{feature.description}</p>
+            )}
+          </div>
+          <div class="feature-card-action">Browse →</div>
+        </a>
+      ))}
+    </div>
+
+    <div class="mt-xl" style="background: var(--color-border-light); padding: var(--spacing-lg); border-radius: var(--border-radius-lg);">
+      <h2>Find by Location</h2>
+      <p class="mt-sm">Browse features in a specific state or city. Just navigate to your state first.</p>
+      <div class="mt-md">
+        <a href="/playgrounds" class="btn btn-primary">Browse by State →</a>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .features-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--spacing-sm);
+  }
+
+  @media (min-width: 640px) {
+    .features-list { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (min-width: 1024px) {
+    .features-list { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  .feature-card {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: var(--spacing-md);
+    text-decoration: none;
+    transition: box-shadow 0.15s, border-color 0.15s;
+  }
+
+  .feature-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-md);
+    text-decoration: none;
+  }
+
+  .feature-card-icon {
+    font-size: 2rem;
+    flex-shrink: 0;
+    width: 48px;
+    text-align: center;
+  }
+
+  .feature-card-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .feature-card-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--color-text);
+    margin-bottom: 2px;
+  }
+
+  .feature-card-desc {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    margin: 0;
+    line-height: 1.4;
+  }
+
+  .feature-card-action {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    white-space: nowrap;
+  }
+</style>

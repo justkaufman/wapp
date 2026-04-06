@@ -1,0 +1,73 @@
+---
+import Layout from '../../components/Layout.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { getGuide } from '../../lib/db';
+
+
+export const prerender = false;
+
+
+const db = Astro.locals.runtime.env.DB;
+
+const { slug } = Astro.params;
+const guideSlug = Array.isArray(slug) ? slug.join('/') : (slug ?? '');
+
+if (!guideSlug) return new Response(null, { status: 404 });
+
+const guide = await getGuide(db, guideSlug);
+if (!guide || !guide.published) return new Response(null, { status: 404 });
+
+const canonical = `https://playgroundfinder.com/guides/${guideSlug}`;
+---
+
+<Layout
+  title={`${guide.title} | PlaygroundFinder`}
+  description={guide.body.slice(0, 155).replace(/<[^>]+>/g, '')}
+  canonical={canonical}
+>
+  <div class="container">
+    <Breadcrumb items={[
+      { label: 'Home', href: '/' },
+      { label: 'Guides', href: '/guides' },
+      { label: guide.title },
+    ]} />
+
+    <article class="guide-article">
+      <header class="guide-header">
+        <h1>{guide.title}</h1>
+        <p class="guide-meta text-muted">
+          Published {new Date(guide.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+        </p>
+      </header>
+
+      <AdSlot slot="mid-content" />
+
+      <div class="prose guide-body" set:html={guide.body} />
+
+      <AdSlot slot="bottom" />
+    </article>
+  </div>
+</Layout>
+
+<style>
+  .guide-article {
+    max-width: var(--max-width-content);
+    margin: 0 auto;
+    padding: var(--spacing-lg) 0;
+  }
+
+  .guide-header {
+    margin-bottom: var(--spacing-xl);
+    padding-bottom: var(--spacing-lg);
+    border-bottom: 2px solid var(--color-primary);
+  }
+
+  .guide-header h1 {
+    margin-bottom: var(--spacing-sm);
+  }
+
+  .guide-meta {
+    font-size: 0.875rem;
+  }
+</style>
