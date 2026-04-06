@@ -1,0 +1,18 @@
+name = "playground-finder"
+main = "workers/discovery.ts"
+compatibility_date = "2024-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "playground-finder-db"
+database_id = "YOUR_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "playground-finder-media"
+
+[triggers]
+crons = ["0 2 * * *"]  # Discovery runs at 2 AM UTC
+
+[vars]
+SITE_URL = "https://playgroundfinder.com"
